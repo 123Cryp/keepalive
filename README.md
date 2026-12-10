@@ -106,8 +106,9 @@ Deployed on GenLayer Studio (testnet build, short time constants).
 
 | Item | Value |
 | --- | --- |
-| Contract (v1.1.0) | `0x5d41F800e7d161F5a2e0d95584A789341703890D` |
+| Contract (v1.1.1) | `0xF3AE0dfddb7982145698B2117AFa654910Ca02DB` |
 | Deployer | `0xBD767E...da35F6` |
+| Previous contract (v1.1.0, `0x5d41F800e7d161F5a2e0d95584A789341703890D`) | see `TESTNET_TESTS.md` |
 | Previous contract (v1.0.0, live tests in `TESTNET_TESTS.md`) | `0xE1d5E6c6a1F35219889CDdC3B53ddE927C0AF94A` |
 
 Live test results are in `TESTNET_TESTS.md`: v1.0.0 (healthy and failing probes, settlement, cancel, resign, withdrawals, solvency) and v1.1.0 (profile, list and live-status views on a settled agreement).

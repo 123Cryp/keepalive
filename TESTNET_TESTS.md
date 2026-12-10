@@ -156,3 +156,24 @@ Wallets: customer `0xBD767E1958928ff1CAaE1218dbCb4b2f2ada35F6`, provider `0xaCd8
 | Contract balance afterwards | 0 GEN |
 
 Expected split: epoch 1 pays the customer 19 GEN (10 fee + 10 penalty - 1 finder's fee) and the watcher 1 GEN; epoch 2 refunds 10 GEN because the bond is already spent.
+
+## v1.1.1 result (GenLayer Studio, 11 Dec 2026)
+
+Contract `0xF3AE0dfddb7982145698B2117AFa654910Ca02DB`, deployed from `0xBD767E1958928ff1CAaE1218dbCb4b2f2ada35F6`. Health URL `https://example.com/health.json` in `tag` mode. One epoch of 300 s, fee 10 GEN, bond 10 GEN, penalty 100%, 2 failed probes at least 30 s apart inside 120 s, one breach allowed. The finder is a third party: neither the customer nor the provider.
+
+Wallets: customer `0xBD767E1958928ff1CAaE1218dbCb4b2f2ada35F6`, provider `0xaCd8005C272258a67A41A4e926398ABfFEc6dC9E`, finder `0x99E48bA122EF86cC09315969fB09FF2e93c0A514`.
+
+| Path | Result |
+| --- | --- |
+| `create_sla` (10 GEN) and `accept_sla` (10 GEN bond) | `sla_0` active |
+| First probe by the finder | `DOWN`, `counted_downs` 1 of 2, no outage yet |
+| Second probe by the finder 60 s later | outage proven, finder recorded |
+| Third probe 27 s after the second | reverted: "This wallet probed too recently; wait for the minimum gap", nothing recorded |
+| `settle_due` after epoch end plus delay | epoch 0 `breach`, status `ended` |
+| `get_profile` (customer) | `penalties_received` 9 GEN, `finder_tips` 1 GEN, `pending_withdrawal` 19 GEN |
+| `get_profile` (provider) | `breached` 1, `uptime_bps` 0, `penalties_paid` 10 GEN (gross) |
+| `get_pending_withdrawal` (finder) | 1 GEN |
+| `withdraw` by customer and finder | 19 GEN and 1 GEN |
+| `get_accounting` | balance 0, locked 0, owed 0, solvent true |
+
+The customer's receipt (9 GEN) plus the finder's fee (1 GEN) equals the provider's gross penalty (10 GEN).

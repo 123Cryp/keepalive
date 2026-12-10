@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.1.1
+
+Contract
+- `get_profile`: `as_customer.penalties_received` is now the customer's actual receipt, the penalty minus the finder's fee when the finder is a third party (neither the customer nor the provider). New field `as_customer.finder_tips` shows the fee paid out. A customer who was also the finder keeps the whole penalty. `as_provider.penalties_paid` stays the gross penalty.
+- No change to settlement or to any money path.
+
+Frontend
+- Record page shows "Penalties kept" and "Finder's fees paid out".
+
+Tests
+- 185 to 192 tests. New targeted tests use a finder that is neither the customer nor the provider and check the receipt against the contract's own ledger and against a real withdrawal.
+
 ## v1.1.0
 
 Contract
