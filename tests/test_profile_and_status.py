@@ -83,6 +83,83 @@ class Profile(unittest.TestCase):
         self.assertEqual(before, (dict(self.c.slas), dict(self.c.party_index), B.accounting(self.c)))
 
 
+class PenaltyReceipt(unittest.TestCase):
+    """get_profile must report what the customer actually kept of a penalty."""
+
+    TIP = B.PENALTY * 1000 // 10000
+
+    def setUp(self):
+        self.c = B.make_contract()
+        self.sla_id = B.active_sla(self.c)
+
+    def profile(self, address):
+        return json.loads(self.c.get_profile(address))
+
+    def settle_epoch_zero_breach(self, finder):
+        B.prove_outage(self.c, self.sla_id, epoch=0, caller=finder)
+        B.run_to_end(self.c, self.sla_id)
+        sla = B.get(self.c, self.sla_id)
+        self.assertEqual(sla["epochs"][0]["result"], "breach")
+        self.assertEqual(sla["epochs"][0]["finder"], finder.lower())
+
+    def test_third_party_finder_tip_is_taken_out_of_the_receipt(self):
+        self.assertNotIn(B.WATCHER, (B.CUSTOMER, B.PROVIDER))
+        self.settle_epoch_zero_breach(B.WATCHER)
+        cust = self.profile(B.CUSTOMER)["as_customer"]
+        self.assertEqual(cust["penalties_received"], str(B.PENALTY - self.TIP))
+        self.assertEqual(cust["finder_tips"], str(self.TIP))
+        self.assertEqual(B.pending(self.c, B.WATCHER), self.TIP)
+        self.assertEqual(B.pending(self.c, B.CUSTOMER), B.FEE_PER_EPOCH + B.PENALTY - self.TIP)
+        self.assertEqual(
+            B.pending(self.c, B.CUSTOMER),
+            B.FEE_PER_EPOCH + int(cust["penalties_received"]),
+        )
+
+    def test_provider_still_reports_the_gross_penalty(self):
+        self.settle_epoch_zero_breach(B.WATCHER)
+        prov = self.profile(B.PROVIDER)["as_provider"]
+        self.assertEqual(prov["penalties_paid"], str(B.PENALTY))
+
+    def test_receipt_plus_tip_equals_the_penalty(self):
+        self.settle_epoch_zero_breach(B.WATCHER)
+        cust = self.profile(B.CUSTOMER)["as_customer"]
+        self.assertEqual(int(cust["penalties_received"]) + int(cust["finder_tips"]), B.PENALTY)
+
+    def test_customer_who_found_the_outage_keeps_the_whole_penalty(self):
+        self.settle_epoch_zero_breach(B.CUSTOMER)
+        cust = self.profile(B.CUSTOMER)["as_customer"]
+        self.assertEqual(cust["penalties_received"], str(B.PENALTY))
+        self.assertEqual(cust["finder_tips"], "0")
+        self.assertEqual(B.pending(self.c, B.CUSTOMER), B.FEE_PER_EPOCH + B.PENALTY)
+
+    def test_provider_who_found_its_own_outage_pays_no_tip(self):
+        self.settle_epoch_zero_breach(B.PROVIDER)
+        cust = self.profile(B.CUSTOMER)["as_customer"]
+        self.assertEqual(cust["penalties_received"], str(B.PENALTY))
+        self.assertEqual(cust["finder_tips"], "0")
+        self.assertEqual(B.pending(self.c, B.PROVIDER) , B.FEE_PER_EPOCH * 2 + B.BOND - B.PENALTY)
+
+    def test_two_breaches_with_different_finders(self):
+        B.prove_outage(self.c, self.sla_id, epoch=0, caller=B.WATCHER)
+        B.prove_outage(self.c, self.sla_id, epoch=1, caller=B.WATCHER2)
+        B.run_to_end(self.c, self.sla_id)
+        sla = B.get(self.c, self.sla_id)
+        paid = sum(int(e["penalty"]) for e in sla["epochs"] if e["result"] == "breach")
+        cust = self.profile(B.CUSTOMER)["as_customer"]
+        tips = sum(B.pending(self.c, w) for w in (B.WATCHER, B.WATCHER2))
+        self.assertEqual(int(cust["finder_tips"]), tips)
+        self.assertEqual(int(cust["penalties_received"]), paid - tips)
+        self.assertTrue(B.accounting(self.c)["solvent"])
+
+    def test_receipt_matches_the_ledger_after_withdrawal(self):
+        self.settle_epoch_zero_breach(B.WATCHER)
+        cust = self.profile(B.CUSTOMER)["as_customer"]
+        sent = B.withdraw(self.c, B.CUSTOMER)
+        breached_fees = B.FEE_PER_EPOCH
+        refunded_or_clean_to_customer = 0
+        self.assertEqual(sent, breached_fees + int(cust["penalties_received"]) + refunded_or_clean_to_customer)
+
+
 class Status(unittest.TestCase):
     def setUp(self):
         self.c = B.make_contract()

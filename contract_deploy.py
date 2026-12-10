@@ -728,6 +728,12 @@ class Keepalive(gl.Contract):
         self._save(sla)
         return json.dumps({"epoch": index, "exemption": rec["exemption"], "incidents": rec["exemption_ids"]}, sort_keys=True)
 
+    def _finder_tip(self, sla: dict, rec: dict, penalty: int) -> int:
+        finder = rec["finder"]
+        if not finder or finder == sla["provider_key"] or finder == sla["customer_key"]:
+            return 0
+        return penalty * self.FINDER_TIP_BPS // self.BPS_DENOMINATOR
+
     def _settle_epoch(self, sla: dict, index: int) -> None:
         rec = sla["epochs"][index]
         fee = int(sla["fee_per_epoch"])
@@ -924,7 +930,7 @@ class Keepalive(gl.Contract):
     def get_profile(self, address: str) -> str:
         provider = {"agreements": 0, "live": 0, "clean": 0, "breached": 0, "excused": 0, "refunded": 0,
                     "penalties_paid": 0, "fees_earned": 0}
-        customer = {"agreements": 0, "live": 0, "fees_paid": 0, "penalties_received": 0}
+        customer = {"agreements": 0, "live": 0, "fees_paid": 0, "penalties_received": 0, "finder_tips": 0}
         key = self._address_key(address)
         for sla in self._party_slas(address):
             live = 1 if sla["status"] in ("open", "active") else 0
@@ -953,12 +959,14 @@ class Keepalive(gl.Contract):
                     if result == "clean":
                         customer["fees_paid"] += fee
                     if result == "breach":
-                        customer["penalties_received"] += penalty
+                        tip = self._finder_tip(sla, rec, penalty)
+                        customer["penalties_received"] += penalty - tip
+                        customer["finder_tips"] += tip
         judged = provider["clean"] + provider["breached"] + provider["excused"]
         uptime = (provider["clean"] + provider["excused"]) * self.BPS_DENOMINATOR // judged if judged else None
         for table in (provider, customer):
             for name, value in list(table.items()):
-                if name in ("penalties_paid", "fees_earned", "fees_paid", "penalties_received"):
+                if name in ("penalties_paid", "fees_earned", "fees_paid", "penalties_received", "finder_tips"):
                     table[name] = str(value)
         provider["uptime_bps"] = uptime
         return json.dumps(

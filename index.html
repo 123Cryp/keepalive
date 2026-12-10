@@ -263,7 +263,7 @@
 import { createClient, createAccount } from "https://esm.sh/genlayer-js@latest";
 import { studionet } from "https://esm.sh/genlayer-js@latest/chains";
 
-const DEFAULT_CONTRACT_ADDRESS = "0x5d41F800e7d161F5a2e0d95584A789341703890D";
+const DEFAULT_CONTRACT_ADDRESS = "0xF3AE0dfddb7982145698B2117AFa654910Ca02DB";
 const LIST_LIMIT = 20;
 const $ = (id) => document.getElementById(id);
 
@@ -622,7 +622,7 @@ async function loadProfile(addr) {
       kv([["Earned", weiToGen(pr.fees_earned) + " GEN"], ["Penalties paid", weiToGen(pr.penalties_paid) + " GEN"], ["Excused by incident", String(pr.excused)], ["Refunded early", String(pr.refunded)]]))
       : h("p", { class: "muted", text: "Has not served any agreement." })));
   view.appendChild(h("div", { class: "card" }, h("h3", { text: "As customer" }),
-    cu.agreements ? kv([["Agreements", `${cu.agreements} (${cu.live} live)`], ["Paid to providers", weiToGen(cu.fees_paid) + " GEN"], ["Penalties received", weiToGen(cu.penalties_received) + " GEN"]])
+    cu.agreements ? kv([["Agreements", `${cu.agreements} (${cu.live} live)`], ["Paid to providers", weiToGen(cu.fees_paid) + " GEN"], ["Penalties kept", weiToGen(cu.penalties_received) + " GEN"], ["Finder's fees paid out", weiToGen(cu.finder_tips) + " GEN"]])
       : h("p", { class: "muted", text: "Has not bought any agreement." })));
   view.appendChild(h("h3", { text: `Agreements (${list.total})`, style: "margin:16px 0 10px" }));
   if (!list.slas.length) view.appendChild(h("div", { class: "empty", text: "No agreements yet." }));
